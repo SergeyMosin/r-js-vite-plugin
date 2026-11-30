@@ -1,6 +1,6 @@
 {
     "name": "@rjs-dev/vite-plugin",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "description": "Official Vite 8+ plugin for r-js framework",
     "keywords": [
         "vite",
@@ -13,6 +13,9 @@
         "url": "https://github.com/SergeyMosin/r-js-vite-plugin"
     },
     "license": "MIT",
+    "publishConfig": {
+        "access": "public"
+    },
     "type": "module",
     "engines": {
         "node": ">=22.0.0"
