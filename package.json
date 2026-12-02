@@ -1,6 +1,6 @@
 {
     "name": "@rjs-dev/vite-plugin",
-    "version": "0.4.2",
+    "version": "0.4.3",
     "description": "Official Vite 8+ plugin for r-js framework",
     "keywords": [
         "vite",
