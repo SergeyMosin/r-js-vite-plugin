@@ -41,7 +41,7 @@ export function rjsPlugin(userConfig) {
         extracted.clear();
         resolvedPathMap.clear()
 
-        /** @type {Array<string>|null} */
+        /** @type {String|Array<string>|null} */
         const views = userConfig?.views || null
         if (!views) return;
 
@@ -86,11 +86,13 @@ export function rjsPlugin(userConfig) {
         };
     }
 
+    /** @type {String[]|undefined} */
+    let normalizedViews
+
     function handler(html, ctx, includeRoot) {
 
         if (!isInsideRoot(ctx.filename) ||
             (includeRoot && !isInsideRoot(includeRoot))) {
-            // out of root not implemented yet
             logWarning(`out of root paths not implemented yet, ctx.filename: ${ctx.filename}, includeRoot: ${includeRoot}`);
             return html;
         }
@@ -260,7 +262,6 @@ export function rjsPlugin(userConfig) {
 
                                     const cachedRawHtml = embedCache.get(filePath)
                                     if (cachedRawHtml) {
-                                        console.log('[r-js] embedCache hit', filePath)
                                         const { startOffset, endOffset } = child.sourceCodeLocation;
                                         s.overwrite(
                                             startOffset,
@@ -531,13 +532,19 @@ export function rjsPlugin(userConfig) {
             enforce: 'pre',
             apply: 'serve',
 
-            config(viteConfig) {
-                return addViewsEntryPoints(viteConfig)
-            },
-
             configResolved(config) {
                 root = config.root;
                 env = config.env || {};
+
+                /** @type {String|Array<string>|undefined} */
+                const views = userConfig?.views
+                if (views) {
+                    normalizedViews = (Array.isArray(views) ? views : [views])
+                        .map((pattern) =>
+                            normalizePath(path.resolve(root, pattern))
+                        );
+                }
+
             },
 
             transformIndexHtml: { order: 'pre', handler },
@@ -548,9 +555,16 @@ export function rjsPlugin(userConfig) {
                     embedCache.set(_file, null);
                     server.ws.send({ type: 'full-reload', path: '*' });
                     return []; // Prevent Vite from attempting standard JS module HMR
-                } else if (viewPaths.has(_file)) {
-                    server.ws.send({ type: 'full-reload', path: '*' });
-                    return [];
+                } else if (normalizedViews) {
+
+                    for (let i = 0; i < normalizedViews.length; i++) {
+                        const v = normalizedViews[i];
+                        if (_file === v || path.matchesGlob(_file, v)) {
+                            // a view file changed
+                            server.ws.send({ type: 'full-reload', path: '*' });
+                            return [];
+                        }
+                    }
                 }
             },
         },
@@ -563,10 +577,15 @@ export function rjsPlugin(userConfig) {
             transformIndexHtml: {
                 order: 'post',
                 handler(html, ctx) {
-                    const key = normalizePath(ctx.filename)
-                    if (viewPaths.has(key)) {
-                        // we must takeout /@vite/client script from views
-                        return html.replace(/<script type="module" src="[^"]*\/@vite\/client"><\/script>\s*/i, '');
+                    if (normalizedViews) {
+                        const key = normalizePath(ctx.filename)
+                        for (let i = 0; i < normalizedViews.length; i++) {
+                            const v = normalizedViews[i];
+                            if (key === v || path.matchesGlob(key, v)) {
+                                // we must takeout /@vite/client script from views
+                                return html.replace(/<script type="module" src="[^"]*\/@vite\/client"><\/script>\s*/i, '');
+                            }
+                        }
                     }
                 }
             },
