@@ -86,8 +86,20 @@ export function rjsPlugin(userConfig) {
         };
     }
 
+    // used in dev mode
     /** @type {String[]|undefined} */
     let normalizedViews
+    function isFileInViews(file) {
+        if (!normalizedViews) {
+            return false
+        }
+        for (let i = 0; i < normalizedViews.length; i++) {
+            const v = normalizedViews[i];
+            if (file === v || path.matchesGlob(file, v)) {
+                return true
+            }
+        }
+    }
 
     function handler(html, ctx, includeRoot) {
 
@@ -109,7 +121,9 @@ export function rjsPlugin(userConfig) {
             subRequest = false
         }
 
-        const isView = viewPaths.has(key)
+        const isView = isBuild
+            ? viewPaths.has(key)
+            : isFileInViews(key)
 
         // relative to root ( path are normalized to '.' ), need for emitFile
         const relDirName = normalizePath(path.relative(root, absDirName));
